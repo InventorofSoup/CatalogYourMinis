@@ -6,6 +6,7 @@ import {
   normalizeTags,
   sanitizeCatalog,
   summarizeCatalog,
+  upsertById,
 } from "./domain.js";
 
 const catalog = {
@@ -42,6 +43,13 @@ test("quantities are positive, whole, and bounded", () => {
 
 test("tags are trimmed and deduplicated without losing the first spelling", () => {
   assert.deepEqual(normalizeTags([" Army ", "army", "Starter"]), ["Army", "Starter"]);
+});
+
+test("live updates replace an existing record instead of duplicating it", () => {
+  const original = [{ id: "nomads", name: "Nomads" }];
+  const replacement = { id: "nomads", name: "Nomads Action Pack" };
+  assert.deepEqual(upsertById(original, replacement), [replacement]);
+  assert.deepEqual(upsertById([], replacement), [replacement]);
 });
 
 test("sanitization removes orphan entries and unsafe values", () => {

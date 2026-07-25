@@ -12,6 +12,7 @@ import {
   normalizeTags,
   summarizeCatalog,
   uid,
+  upsertById,
 } from "./domain.js";
 import {
   compressImage,
@@ -306,7 +307,10 @@ function App() {
     setBusy(true);
     try {
       const result = await createGame(game);
-      setCatalog((current) => ({ ...current, games: [...current.games, result.game] }));
+      setCatalog((current) => ({
+        ...current,
+        games: upsertById(current.games, result.game),
+      }));
       setSelectedGameId(result.game.id);
       setGameName("");
       setGameModalOpen(false);
@@ -448,9 +452,7 @@ function App() {
 
       setCatalog((current) => ({
         ...current,
-        entries: editingId
-          ? current.entries.map((entry) => (entry.id === editingId ? savedEntry : entry))
-          : [...current.entries, savedEntry],
+        entries: upsertById(current.entries, savedEntry),
       }));
       setImageMap((current) => ({
         ...current,
@@ -781,7 +783,7 @@ function App() {
             </label>
             <label className="photo-field field-span-2">
               <span>Photo</span>
-              <input type="file" accept="image/*" capture="environment" onChange={changeImage} />
+              <input type="file" accept="image/*" onChange={changeImage} />
               {form.imagePreview ? (
                 <div className="photo-preview">
                   <img src={form.imagePreview} alt="Selected miniature preview" />

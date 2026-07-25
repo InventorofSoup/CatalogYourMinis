@@ -14,6 +14,12 @@ export function cleanText(value) {
   return typeof value === "string" ? value.trim() : "";
 }
 
+export function upsertById(items, nextItem) {
+  const index = items.findIndex((item) => item.id === nextItem.id);
+  if (index === -1) return [...items, nextItem];
+  return items.map((item, itemIndex) => (itemIndex === index ? nextItem : item));
+}
+
 export function normalizeQuantity(value) {
   const quantity = Number.parseInt(value, 10);
   return Number.isFinite(quantity) && quantity > 0 ? Math.min(quantity, 99999) : 1;
