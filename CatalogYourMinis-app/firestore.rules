@@ -1,0 +1,17 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isApprovedOwner(userId) {
+      return request.auth != null
+        && request.auth.uid == userId
+        && request.auth.token.email in [
+          "inventorofsoup@gmail.com"
+        ];
+    }
+
+    match /users/{userId}/{document=**} {
+      allow read, write: if isApprovedOwner(userId);
+    }
+  }
+}
