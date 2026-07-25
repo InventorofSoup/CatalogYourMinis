@@ -66,9 +66,10 @@ function Modal({ title, children, onClose, wide = false }) {
   );
 }
 
-function StatCard({ label, value, detail }) {
+function StatCard({ label, value, detail, tone = "teal" }) {
   return (
-    <article className="stat-card">
+    <article className={`stat-card stat-${tone}`}>
+      <span className="stat-mark" aria-hidden="true" />
       <span>{label}</span>
       <strong>{value}</strong>
       {detail ? <small>{detail}</small> : null}
@@ -189,6 +190,7 @@ function App() {
   const [authReady, setAuthReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [viewMode, setViewMode] = useState("grid");
   const importInput = useRef(null);
 
   useEffect(() => {
@@ -273,10 +275,31 @@ function App() {
           .toLowerCase()
           .includes(query);
       })
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")) || a.name.localeCompare(b.name));
   }, [catalog.entries, gamesById, search, selectedGameId, statusFilter]);
 
   const detailEntry = catalog.entries.find((entry) => entry.id === detailId) || null;
+  const workbenchEntries = useMemo(
+    () =>
+      catalog.entries
+        .filter((entry) => !["Painted", "Finished"].includes(entry.status))
+        .sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")))
+        .slice(0, 3),
+    [catalog.entries]
+  );
+
+  const statusGroups = useMemo(() => {
+    const painted = summary.quantities.Painted + summary.quantities.Finished;
+    const assembled = summary.quantities.Assembled;
+    const inProgress = summary.quantities.Primed;
+    const notStarted = summary.quantities.Unsorted + summary.quantities.Unbuilt;
+    return [
+      { label: "Painted", value: painted, tone: "mint" },
+      { label: "Assembled", value: assembled, tone: "mustard" },
+      { label: "In progress", value: inProgress, tone: "blue" },
+      { label: "Not started", value: notStarted, tone: "coral" },
+    ];
+  }, [summary]);
 
   function updateForm(field, value) {
     setForm((current) => ({ ...current, [field]: value }));
@@ -562,11 +585,25 @@ function App() {
               : "Opening your private collection…"}
           </p>
         </div>
+        <label className="top-search">
+          <span aria-hidden="true">⌕</span>
+          <span className="sr-only">Search collection</span>
+          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search your collection" />
+        </label>
         <div className="topbar-actions">
-          <button className="button button-quiet" type="button" onClick={exportCsv}>Export CSV</button>
-          <button className="button button-quiet" type="button" onClick={exportBackup} disabled={busy}>Download data</button>
-          <button className="button" type="button" onClick={() => importInput.current?.click()} disabled={busy}>Restore data</button>
-          <button className="button button-quiet" type="button" onClick={signOut} disabled={busy}>Sign out</button>
+          <details className="collection-tools">
+            <summary>Collection tools</summary>
+            <div>
+              <span>{account}</span>
+              <button type="button" onClick={exportCsv}>Export CSV</button>
+              <button type="button" onClick={exportBackup} disabled={busy}>Download data</button>
+              <button type="button" onClick={() => importInput.current?.click()} disabled={busy}>Restore data</button>
+              <button type="button" onClick={signOut} disabled={busy}>Sign out</button>
+            </div>
+          </details>
+          <button className="button button-primary top-add-button" type="button" onClick={openNewEntry} disabled={!catalog.games.length}>
+            Add miniatures <span aria-hidden="true">＋</span>
+          </button>
           <input ref={importInput} className="sr-only" type="file" accept="application/json,.json" onChange={importBackup} />
         </div>
       </header>
@@ -579,14 +616,15 @@ function App() {
       ) : null}
 
       <section className="stats-grid" aria-label="Collection totals">
-        <StatCard label="Physical miniatures" value={summary.totalMiniatures} detail={`${summary.catalogEntries} catalog entries`} />
-        <StatCard label="Painted or finished" value={summary.paintedMiniatures} detail={`${summary.backlogMiniatures} remaining`} />
-        <StatCard label="Games" value={summary.games} detail={`${catalog.games.length ? "Collection organized" : "Add your first game"}`} />
-        <StatCard
-          label="Recorded spending"
-          value={summary.totalValue ? `$${summary.totalValue.toFixed(2)}` : "—"}
-          detail="Optional purchase totals"
-        />
+        {statusGroups.map((status) => (
+          <StatCard
+            key={status.label}
+            label={status.label}
+            value={status.value}
+            tone={status.tone}
+            detail={`${summary.totalMiniatures ? Math.round((status.value / summary.totalMiniatures) * 100) : 0}% of collection`}
+          />
+        ))}
       </section>
 
       <div className="workspace">
@@ -663,13 +701,19 @@ function App() {
 
           <div className="results-heading">
             <div>
-              <p className="eyebrow">Inventory</p>
-              <h2>{selectedGameId === ALL_GAMES ? "Complete collection" : gamesById.get(selectedGameId)?.name}</h2>
+              <p className="eyebrow">Your collection</p>
+              <h2>{selectedGameId === ALL_GAMES ? "Recent additions" : gamesById.get(selectedGameId)?.name}</h2>
             </div>
-            <span>{filteredEntries.reduce((total, entry) => total + entry.quantity, 0)} miniatures shown</span>
+            <div className="results-actions">
+              <span>{filteredEntries.reduce((total, entry) => total + entry.quantity, 0)} miniatures shown</span>
+              <div className="view-toggle" aria-label="Collection view">
+                <button className={viewMode === "grid" ? "active" : ""} type="button" onClick={() => setViewMode("grid")}>▦ <span>Grid</span></button>
+                <button className={viewMode === "list" ? "active" : ""} type="button" onClick={() => setViewMode("list")}>☷ <span>List</span></button>
+              </div>
+            </div>
           </div>
 
-          <section className="entry-grid" aria-live="polite">
+          <section className={`entry-grid ${viewMode === "list" ? "list-view" : ""}`} aria-live="polite">
             {filteredEntries.map((entry) => (
               <button className="entry-card" type="button" key={entry.id} onClick={() => setDetailId(entry.id)}>
                 <div className="entry-image">
@@ -703,6 +747,30 @@ function App() {
             </section>
           ) : null}
         </main>
+
+        <aside className="workbench-panel panel">
+          <div className="panel-heading">
+            <div>
+              <p className="eyebrow">Next up</p>
+              <h2>On the workbench</h2>
+            </div>
+          </div>
+          <div className="workbench-list">
+            {workbenchEntries.map((entry) => (
+              <button type="button" key={entry.id} onClick={() => setDetailId(entry.id)}>
+                <div className="workbench-image">
+                  {imageMap[entry.id] ? <img src={imageMap[entry.id]} alt="" loading="lazy" /> : <span>No photo</span>}
+                </div>
+                <div className="workbench-copy">
+                  <strong>{entry.name}</strong>
+                  <span className={`status-chip status-${entry.status.toLowerCase().replace(/\s+/g, "-")}`}>{entry.status}</span>
+                  <p>{entry.notes || entry.storageLocation || "Ready for your next hobby session."}</p>
+                </div>
+              </button>
+            ))}
+            {!workbenchEntries.length ? <p className="workbench-empty">Everything is painted. Excellent work!</p> : null}
+          </div>
+        </aside>
       </div>
 
       {gameModalOpen ? (
