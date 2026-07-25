@@ -1,0 +1,8 @@
+CatalogYourMinis-app/node_modules/
+CatalogYourMinis-app/dist/
+CatalogYourMinis-app/.wrangler/
+CatalogYourMinis-app/.dev.vars
+CatalogYourMinis-app/.env
+CatalogYourMinis-app/.env.*
+!CatalogYourMinis-app/.env.example
+*.log

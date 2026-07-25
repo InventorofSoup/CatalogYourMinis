@@ -1,0 +1,17 @@
+[build]
+  base = "CatalogYourMinis-app"
+  command = "pnpm run build"
+  publish = "dist"
+  functions = "netlify/functions"
+
+[[redirects]]
+  from = "/api/cloudinary-signature"
+  to = "/.netlify/functions/cloudinary-signature"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/cloudinary-delete"
+  to = "/.netlify/functions/cloudinary-delete"
+  status = 200
+  force = true
